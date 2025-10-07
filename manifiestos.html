@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manifiestos - Enrutador</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: linear-gradient(135deg, #2c3e50 0%, #3498db 50%, #5dade2 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+        }
+        .header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            max-width: 800px;
+        }
+        .back-button {
+            padding: 0.8rem 1.5rem;
+            font-size: 1rem;
+            border: 2px solid #ecf0f1;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            backdrop-filter: blur(10px);
+            font-weight: 600;
+        }
+        .back-button:hover {
+            background: rgba(236, 240, 241, 0.9);
+            color: #2c3e50;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+        }
+        h1 {
+            color: white;
+            font-size: 2.5rem;
+            margin: 0;
+            text-align: center;
+        }
+        .action-button {
+            padding: 0.8rem 1.5rem;
+            font-size: 1rem;
+            border: 2px solid #ecf0f1;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            backdrop-filter: blur(10px);
+            font-weight: 600;
+            margin: 0.5rem;
+        }
+        .action-button:hover {
+            background: rgba(236, 240, 241, 0.9);
+            color: #2c3e50;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+        }
+        .main-container {
+            width: 100%;
+            max-width: 1200px;
+            padding: 2rem;
+        }
+        .carpetas-container {
+            margin-top: 2rem;
+        }
+        .carpeta-item {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            margin: 1rem 0;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            overflow: hidden;
+        }
+        .carpeta-header {
+            padding: 1.5rem;
+            background: rgba(52, 152, 219, 0.2);
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .carpeta-nombre {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: white;
+        }
+        .mensaje {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 1rem 2rem;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+        }
+        .mensaje.success {
+            background: #27ae60;
+        }
+        .mensaje.error {
+            background: #e74c3c;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+</head>
+<body>
+    <div class="header">
+        <button class="back-button" onclick="goBack()">Volver</button>
+        <h1>Manifiestos</h1>
+    </div>
+
+    <div class="main-container">
+        <div class="carpetas-controls" style="display: flex; gap: 1rem; justify-content: center; margin-bottom: 2rem;">
+            <button id="agregarCarpeta" class="action-button" onclick="agregarCarpeta()">
+                📁 Agregar Carpeta
+            </button>
+            <button id="eliminarCarpeta" class="action-button" onclick="eliminarCarpeta()" disabled>
+                🗑️ Eliminar Carpeta
+            </button>
+        </div>
+
+        <div class="carpetas-container" id="carpetasContainer">
+            <!-- Las carpetas se mostrarán aquí -->
+        </div>
+    </div>
+
+    <script>
+        let carpetas = [];
+        let modoEliminarCarpetas = false;
+
+        function goBack() {
+            window.location.href = 'index.html';
+        }
+
+        function mostrarMensaje(mensaje, tipo = 'success') {
+            const mensajeDiv = document.createElement('div');
+            mensajeDiv.className = `mensaje ${tipo}`;
+            mensajeDiv.textContent = mensaje;
+            document.body.appendChild(mensajeDiv);
+
+            setTimeout(() => {
+                mensajeDiv.remove();
+            }, 3000);
+        }
+
+        function guardarDatos() {
+            try {
+                localStorage.setItem('carpetas_manifiestos', JSON.stringify(carpetas));
+                console.log('Datos guardados correctamente');
+            } catch (error) {
+                console.error('Error guardando datos:', error);
+                mostrarMensaje('Error al guardar los datos.', 'error');
+            }
+        }
+
+        function cargarDatos() {
+            try {
+                const datosGuardados = localStorage.getItem('carpetas_manifiestos');
+                if (datosGuardados) {
+                    carpetas = JSON.parse(datosGuardados);
+                    console.log('Datos cargados:', carpetas);
+                } else {
+                    console.log('No hay datos guardados');
+                }
+            } catch (error) {
+                console.error('Error cargando datos:', error);
+                carpetas = [];
+            }
+        }
+
+        function agregarCarpeta() {
+            const nombre = prompt('Ingresa el nombre de la nueva carpeta:');
+            if (!nombre || nombre.trim() === '') {
+                mostrarMensaje('Nombre de carpeta inválido.', 'error');
+                return;
+            }
+
+            const nuevaCarpeta = {
+                id: Date.now(),
+                nombre: nombre.trim(),
+                fecha: new Date().toLocaleString(),
+                manifiestos: [],
+                modoEliminar: false
+            };
+
+            carpetas.push(nuevaCarpeta);
+            guardarDatos();
+            actualizarCarpetas();
+            mostrarMensaje(`Carpeta "${nombre}" creada exitosamente.`);
+            
+            if (carpetas.length > 0) {
+                document.getElementById('eliminarCarpeta').disabled = false;
+            }
+        }
+
+        function eliminarCarpeta() {
+            if (carpetas.length === 0) {
+                mostrarMensaje('No hay carpetas para eliminar.', 'error');
+                return;
+            }
+
+            if (!modoEliminarCarpetas) {
+                modoEliminarCarpetas = true;
+                mostrarMensaje('Modo eliminación activado. Selecciona las carpetas a eliminar.');
+                actualizarCarpetas();
+            } else {
+                const carpetasSeleccionadas = carpetas.filter(carpeta => carpeta.seleccionada);
+                
+                if (carpetasSeleccionadas.length === 0) {
+                    mostrarMensaje('No has seleccionado ninguna carpeta.', 'error');
+                    return;
+                }
+
+                if (confirm(`¿Estás seguro de eliminar ${carpetasSeleccionadas.length} carpeta(s)?`)) {
+                    carpetas = carpetas.filter(carpeta => !carpeta.seleccionada);
+                    modoEliminarCarpetas = false;
+                    guardarDatos();
+                    actualizarCarpetas();
+                    mostrarMensaje(`${carpetasSeleccionadas.length} carpeta(s) eliminada(s).`);
+                    
+                    if (carpetas.length === 0) {
+                        document.getElementById('eliminarCarpeta').disabled = true;
+                    }
+                }
+            }
+        }
+
+        function actualizarCarpetas() {
+            const container = document.getElementById('carpetasContainer');
+            
+            if (carpetas.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: rgba(255,255,255,0.7); padding: 2rem;">No hay carpetas creadas. Haz clic en "Agregar Carpeta" para crear una.</p>';
+                return;
+            }
+
+            let html = '';
+            carpetas.forEach(carpeta => {
+                const checkbox = modoEliminarCarpetas 
+                    ? `<input type="checkbox" onchange="toggleSeleccionCarpeta(${carpeta.id})" style="margin-right: 10px;">` 
+                    : '';
+                
+                html += `
+                    <div class="carpeta-item">
+                        <div class="carpeta-header">
+                            <div>
+                                ${checkbox}
+                                <span class="carpeta-nombre">${carpeta.nombre}</span>
+                                <small style="color: rgba(255,255,255,0.7); margin-left: 1rem;">${carpeta.fecha}</small>
+                            </div>
+                            <div>
+                                <span style="color: rgba(255,255,255,0.8);">${carpeta.manifiestos.length} manifiesto(s)</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function toggleSeleccionCarpeta(carpetaId) {
+            const carpeta = carpetas.find(c => c.id === carpetaId);
+            if (carpeta) {
+                carpeta.seleccionada = !carpeta.seleccionada;
+            }
+        }
+
+        // Cargar datos al iniciar la página
+        window.onload = function() {
+            cargarDatos();
+            actualizarCarpetas();
+        };
+    </script>
+</body>
+</html>
